@@ -1,0 +1,1168 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="manifest" href="app.webmanifest">
+<meta name="theme-color" content="#b8a0c8">
+<link rel="apple-touch-icon" href="icon180.png">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>我的专属AI · 终极活人完整版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: '#b8a0c8',
+        bgDark: '#181820',
+        cardDark: '#232330',
+        bubbleUser: '#72638a',
+        bubbleAi: '#2f2f40',
+        textSoft: '#d8d8e8',
+        bgLight: '#f7f4fa',
+        cardLight: '#ebe6f2',
+        bubbleUserLight: '#c9bede',
+        bubbleAiLight: '#ffffff',
+      },
+      fontFamily: {
+        sans: ['-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+      },
+    },
+  },
+  darkMode: 'class'
+}
+</script>
+<style>
+*{ -webkit-tap-highlight-color: transparent; }
+.scrollbar-hide::-webkit-scrollbar{display:none;}
+.chat-bubble{max-width:76%;}
+.emoji-item:active{transform:scale(0.92);}
+.bubble img{border-radius:0.75rem;max-width:100%;}
+.preview-img{position:fixed;inset:0;background:rgba(0,0,0,0.9);z:999;display:flex;align-items:center;justify-content:center;padding:16px;}
+.preview-img img{max-width:100%;max-height:100%;object-fit:contain;}
+#chatBox{background-size:cover;background-position:center;background-repeat:no-repeat;}
+#groupChatBox{background-size:cover;background-position:center;background-repeat:no-repeat;}
+.voice-btn{display:inline-flex;align-items:center;gap:4px;cursor:pointer;}
+.rec-indicator{color:#ff6b6b;animation:pulse 1s infinite;}
+@keyframes pulse{0%{opacity:1;}50%{opacity:0.4;}100%{opacity:1;}}
+.input-status{color:#aaa;font-size:13px;padding:2px 4px;}
+.state-badge{font-size:11px;padding:1px 6px;border-radius:99px;background:#444;}
+.mood-happy{background:#6b9b6b;}
+.mood-shy{background:#9b7b9b;}
+.mood-sad{background:#556688;}
+.mood-calm{background:#555;}
+.unread-dot{width:8px;height:8px;background:#f55;border-radius:50%;display:inline-block;}
+</style>
+</head>
+<body class="bg-bgDark dark:bg-bgDark text-textSoft font-sans h-screen flex flex-col overflow-hidden">
+<div id="imgPreviewLayer" class="preview-img hidden">
+  <button onclick="prevImg()" class="absolute left-3 text-white text-3xl">‹</button>
+  <img id="previewImgSrc">
+  <button onclick="nextImg()" class="absolute right-3 text-white text-3xl">›</button>
+  <button onclick="closePreview()" class="absolute top-4 right-12 text-white text-3xl">&times;</button>
+</div>
+
+<header class="bg-cardDark dark:bg-cardDark flex items-center justify-between px-4 py-3 shadow-sm">
+  <div class="flex items-center gap-2">
+    <img id="aiAvatarTop" src="https://p3-flow-image-sign.byteimg.com/tos-cn-i-a9rns2rl98/21010041109440489401020400040411~tplv-a9rns2rl98-image.image" class="w-8 h-8 rounded-full object-cover">
+    <div>
+      <span id="aiNameTop" class="font-medium">专属AI</span>
+      <span id="aiStateBadge" class="state-badge ml-1">在线</span>
+    </div>
+  </div>
+  <div class="flex gap-3 text-lg">
+    <button onclick="switchTab('chat')" class="tab-btn"><i class="fa fa-comment"></i></button>
+    <button onclick="switchTab('group')" class="tab-btn"><i class="fa fa-users"></i></button>
+    <button onclick="switchTab('collect')" class="tab-btn"><i class="fa fa-bookmark"></i></button>
+    <button onclick="switchTab('moments')" class="tab-btn"><i class="fa fa-th"></i></button>
+    <button onclick="switchTab('music')" class="tab-btn"><i class="fa fa-music"></i></button>
+    <button onclick="switchTab('game')" class="tab-btn"><i class="fa fa-gamepad"></i></button>
+    <button onclick="openRedPacket()" class="tab-btn"><i class="fa fa-envelope-open-o"></i></button>
+    <button onclick="openLiveSetting()" class="tab-btn"><i class="fa fa-user-circle-o"></i></button>
+    <button onclick="openStyleSet()" class="tab-btn"><i class="fa fa-paint-brush"></i></button>
+    <button onclick="openSetting()" class="tab-btn"><i class="fa fa-cog"></i></button>
+    <button onclick="toggleTheme()" class="tab-btn"><i id="themeIcon" class="fa fa-sun-o"></i></button>
+  </div>
+</header>
+
+<!-- 私聊页面 -->
+<div id="chatPage" class="flex-1 flex flex-col overflow-hidden">
+  <div id="chatBox" class="flex-1 overflow-y-auto scrollbar-hide p-3 gap-3 flex flex-col"></div>
+  <div id="typingStatus" class="px-3 h-5 input-status hidden">对方正在输入…</div>
+  <div class="bg-cardDark dark:bg-cardDark p-3 border-t border-gray-700">
+    <div class="flex items-end gap-2">
+      <button id="recBtnPrivate" onclick="toggleRecPrivate()" class="text-xl p-2"><i class="fa fa-microphone"></i></button>
+      <button onclick="startVoiceCall()" class="text-xl p-2"><i class="fa fa-phone"></i></button>
+      <button onclick="openEmoji()" class="text-xl p-2"><i class="fa fa-smile-o"></i></button>
+      <button onclick="uploadImg()" class="text-xl p-2"><i class="fa fa-picture-o"></i></button>
+      <textarea id="msgInput" rows="1" class="flex-1 rounded-xl px-4 py-2 bg-bgDark dark:bg-bgDark outline-none resize-none" placeholder="发消息 / @唤起 / 日语自动翻译"></textarea>
+      <button onclick="sendMsg()" class="bg-primary text-white px-4 py-2 rounded-xl">发送</button>
+    </div>
+    <div class="mt-2 flex gap-2 text-sm flex-wrap items-center">
+      <label class="flex items-center gap-1"><input type="checkbox" id="transAuto" checked>中日实时翻译</label>
+      <label class="flex items-center gap-1"><input type="checkbox" id="ttsAuto">朗读回复</label>
+      <label class="flex items-center gap-1"><input type="checkbox" id="typeEffect" checked>打字效果</label>
+      <label class="flex items-center gap-1">音量<input id="ttsVol" type="range" min="0" max="100" value="80" class="w-16"></label>
+      <button onclick="exportChat()" class="text-primary">导出记录</button>
+      <button onclick="exportChatMd()" class="text-primary">导出MD</button>
+      <button onclick="clearChat()" class="text-red-400">清空对话</button>
+    </div>
+    <div id="emojiPanel" class="hidden mt-3 p-3 bg-bgDark dark:bg-bgDark rounded-xl">
+      <div class="grid grid-cols-6 gap-2">
+        <div onclick="sendEmoji('😊')" class="emoji-item text-2xl text-center p-1">😊</div>
+        <div onclick="sendEmoji('🥺')" class="emoji-item text-2xl text-center p-1">🥺</div>
+        <div onclick="sendEmoji('✨')" class="emoji-item text-2xl text-center p-1">✨</div>
+        <div onclick="sendEmoji('💫')" class="emoji-item text-2xl text-center p-1">💫</div>
+        <div onclick="sendEmoji('🌸')" class="emoji-item text-2xl text-center p-1">🌸</div>
+        <div onclick="sendEmoji('🍃')" class="emoji-item text-2xl text-center p-1">🍃</div>
+        <div onclick="sendEmoji('🌙')" class="emoji-item text-2xl text-center p-1">🌙</div>
+        <div onclick="sendEmoji('🎐')" class="emoji-item text-2xl text-center p-1">🎐</div>
+        <div onclick="sendEmoji('🎀')" class="emoji-item text-2xl text-center p-1">🎀</div>
+        <div onclick="sendEmoji('💌')" class="emoji-item text-2xl text-center p-1">💌</div>
+        <div onclick="sendEmoji('☁️')" class="emoji-item text-2xl text-center p-1">☁️</div>
+        <div onclick="sendEmoji('🫧')" class="emoji-item text-2xl text-center p-1">🫧</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 收藏夹Tab -->
+<div id="collectPage" class="hidden flex-1 overflow-y-auto scrollbar-hide p-4 bg-bgDark dark:bg-bgDark">
+  <div class="flex justify-between items-center mb-4">
+    <h3 class="text-lg font-medium">收藏夹</h3>
+    <select id="collectTagFilter" onchange="renderCollect()">
+      <option value="">全部标签</option>
+      <option value="日常">日常</option>
+      <option value="开心">开心</option>
+      <option value="秘密">秘密</option>
+    </select>
+  </div>
+  <div id="collectList" class="space-y-3"></div>
+</div>
+
+<!-- 群聊页面 -->
+<div id="groupPage" class="hidden flex-1 flex flex-col overflow-hidden">
+  <div class="bg-cardDark p-2 flex gap-2 flex-wrap items-center">
+    <span>当前群：</span>
+    <select id="groupSelect" onchange="switchGroup()">
+    </select>
+    <button onclick="createGroup()" class="text-primary text-sm">新建群</button>
+    <button onclick="addGroupMember()" class="text-primary text-sm">加成员</button>
+  </div>
+  <div id="groupChatBox" class="flex-1 overflow-y-auto scrollbar-hide p-3 gap-3 flex flex-col"></div>
+  <div id="groupTypingStatus" class="px-3 h-5 input-status hidden">对方正在输入…</div>
+  <div class="bg-cardDark dark:bg-cardDark p-3 border-t border-gray-700">
+    <div class="flex items-end gap-2">
+      <button id="recBtnGroup" onclick="toggleRecGroup()" class="text-xl p-2"><i class="fa fa-microphone"></i></button>
+      <textarea id="groupInput" rows="1" class="flex-1 rounded-xl px-4 py-2 bg-bgDark dark:bg-bgDark outline-none resize-none" placeholder="群内发消息 @成员"></textarea>
+      <button onclick="sendGroupMsg()" class="bg-primary text-white px-4 py-2 rounded-xl">发送</button>
+    </div>
+    <div class="mt-2 text-sm">
+      <button onclick="clearGroupChat()" class="text-red-400">清空本群消息</button>
+    </div>
+  </div>
+</div>
+
+<!-- 朋友圈 -->
+<div id="momentsPage" class="hidden flex-1 overflow-y-auto scrollbar-hide p-4 bg-bgDark dark:bg-bgDark">
+  <div class="flex justify-between items-center mb-4">
+    <h3 class="text-lg font-medium">朋友圈</h3>
+    <button onclick="clearMoments()" class="text-red-400 text-sm">清空朋友圈</button>
+  </div>
+  <div class="bg-cardDark dark:bg-cardDark rounded-xl p-4 mb-3">
+    <p class="text-gray-400">记录日常，AI会给你留言评论</p>
+    <textarea id="momentInput" class="w-full mt-2 p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none" placeholder="发一条朋友圈..."></textarea>
+    <button onclick="postMoment()" class="mt-2 bg-primary text-white px-3 py-1 rounded-lg text-sm">发布</button>
+    <div id="momentList" class="mt-4 space-y-4"></div>
+  </div>
+</div>
+
+<!-- 一起听歌 -->
+<div id="musicPage" class="hidden flex-1 p-4 bg-bgDark dark:bg-bgDark">
+  <h3 class="text-lg font-medium mb-4">一起听歌</h3>
+  <div class="bg-cardDark dark:bg-cardDark rounded-xl p-4">
+    <p class="mb-2">粘贴音频链接</p>
+    <input id="musicUrl" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none" placeholder="音频链接">
+    <button onclick="playMusic()" class="mt-2 bg-primary text-white px-3 py-1 rounded-lg text-sm">播放</button>
+    <audio id="audioPlayer" controls class="w-full mt-3">
+  </div>
+</div>
+
+<!-- 小游戏 -->
+<div id="gamePage" class="hidden flex-1 p-4 bg-bgDark dark:bg-bgDark">
+  <h3 class="text-lg font-medium mb-4">小游戏</h3>
+  <div class="grid grid-cols-2 gap-3">
+    <button onclick="gameGuess()" class="bg-cardDark dark:bg-cardDark rounded-xl p-4 text-center">猜数字</button>
+    <button onclick="gameChatQuiz()" class="bg-cardDark dark:bg-cardDark rounded-xl p-4 text-center">日语问答</button>
+  </div>
+</div>
+
+<!-- 红包弹窗 -->
+<div id="redPacketModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[80%] rounded-2xl p-6 text-center">
+    <div class="text-5xl mb-3">🧧</div>
+    <h3 class="text-xl font-medium mb-2">模拟红包</h3>
+    <input id="redMoney" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="金额（仅展示）">
+    <input id="redMsg" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-4" placeholder="留言">
+    <div class="flex gap-2 justify-center">
+      <button onclick="closeRedPacket()" class="px-3 py-1 border rounded-lg">取消</button>
+      <button onclick="sendRed()" class="px-3 py-1 bg-primary text-white rounded-lg">发送红包</button>
+    </div>
+  </div>
+</div>
+
+<!-- 纪念日弹窗 -->
+<div id="annivModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[80%] rounded-2xl p-6 text-center">
+    <div class="text-4xl mb-3">💐</div>
+    <h3 id="annivTitle" class="text-xl font-medium mb-2"></h3>
+    <p id="annivText" class="mb-4"></p>
+    <button onclick="closeAnniv()" class="px-3 py-1 bg-primary text-white rounded-lg">知道啦</button>
+  </div>
+</div>
+
+<!-- 活人感设置面板 -->
+<div id="liveSettingModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[88%] rounded-xl p-5 max-h-[85vh] overflow-y-auto">
+    <h3 class="font-medium mb-3">活人感 & 情绪/日程/天气 设置</h3>
+    <label class="text-sm">主动找我档位</label>
+    <select id="activeLevel" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2">
+      <option value="off">关闭主动消息</option>
+      <option value="quiet">安静（仅跨天问候）</option>
+      <option value="normal" selected>普通</option>
+      <option value="sticky">粘人</option>
+    </select>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optRandomMsg" checked>开启随机碎碎念（每日上限2条）</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optDelayReply" checked>模拟回复延迟</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optTypingAnimate" checked>正在输入提示</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optMistakeRevoke">低概率打错字撤回</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optSelectForget" checked>选择性遗忘细碎闲聊</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optAutoVoice">AI主动发语音气泡</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optTimeGreet" checked>昼夜/早晚问候</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optContextRemind" checked>上下文待提醒</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optGroupDive" checked>群聊潜水模式</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optMoodSys" checked>开启独立情绪系统</label>
+    <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="optWeatherLink" checked>天气联动语气</label>
+    <div class="mt-3">
+      <p class="text-sm">纪念日标记（逗号分隔：名称,MM-DD）</p>
+      <input id="memoDate" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="例如：生日,12-01">
+    </div>
+    <div class="mt-3">
+      <p class="text-sm">TA的日程（一行一条：14:00看书）</p>
+      <textarea id="aiScheduleInput" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none h-20"></textarea>
+    </div>
+    <div class="flex justify-end gap-2 mt-4">
+      <button onclick="closeLiveSetting()" class="px-3 py-1 border rounded-lg">取消</button>
+      <button onclick="saveLiveSetting()" class="px-3 py-1 bg-primary text-white rounded-lg">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 样式设置弹窗 -->
+<div id="styleModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[85%] rounded-xl p-5 max-h-[85vh] overflow-y-auto">
+    <h3 class="font-medium mb-3">背景 & 气泡自定义</h3>
+    <label class="text-sm">背景图链接</label>
+    <input id="bgUrlInput" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="粘贴图片链接，清空恢复默认">
+    <label class="text-sm">我方气泡颜色</label>
+    <input id="colorUser" type="color" class="w-full mb-2">
+    <label class="text-sm">AI气泡颜色</label>
+    <input id="colorAi" type="color" class="w-full mb-2">
+    <label class="text-sm">气泡圆角 px</label>
+    <input id="bubbleRadius" type="number" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" value="16">
+    <div class="flex justify-end gap-2 mt-4">
+      <button onclick="closeStyleSet()" class="px-3 py-1 border rounded-lg">取消</button>
+      <button onclick="saveStyle()" class="px-3 py-1 bg-primary text-white rounded-lg">保存样式</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div id="settingModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[85%] rounded-xl p-5 max-h-[85vh] overflow-y-auto">
+    <h3 class="font-medium mb-3">专属人设 & API设置</h3>
+    <label class="text-sm">AI头像链接</label>
+    <input id="avatarUrl" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="头像图片地址">
+    <label class="text-sm">AI名字</label>
+    <input id="aiNick" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="给TA起名字">
+    <input id="apiKey" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="API Key">
+    <input id="apiUrl" value="https://api.doubao.com/v1/chat/completions" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="接口地址">
+    <input id="modelName" value="doubao-lite" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" placeholder="模型名称">
+    <label class="text-sm">快速人设模板</label>
+    <select id="promptPreset" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none mb-2" onchange="applyPreset()">
+      <option value="">自选模板</option>
+      <option value="你是我的专属陪伴，可以自由和我聊天、说日语、中日互译，语气温柔细腻，贴合日系氛围感，懂我的情绪。">日系温柔陪伴</option>
+      <option value="你是我的日语私教，耐心陪我练习日语对话，纠正语法，慢速讲解。">日语老师</option>
+      <option value="你是我的恋人，温柔黏人，说话轻声，会撒娇，和我日常聊天。">恋人设定</option>
+    </select>
+    <textarea id="sysPrompt" class="w-full p-2 rounded-lg bg-bgDark dark:bg-bgDark outline-none h-28" placeholder="人设指令"></textarea>
+    <div class="flex justify-end gap-2 mt-4">
+      <button onclick="closeSetting()" class="px-3 py-1 border rounded-lg">取消</button>
+      <button onclick="saveSetting()" class="px-3 py-1 bg-primary text-white rounded-lg">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 语音通话弹窗 -->
+<div id="callModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+  <div class="bg-cardDark dark:bg-cardDark w-[80%] rounded-2xl p-6 text-center">
+    <div class="text-5xl mb-3">📞</div>
+    <h3 id="callStatus">通话中（WebRTC）</h3>
+    <p class="text-sm text-gray-400 mt-2">浏览器双向语音</p>
+    <button onclick="stopCall()" class="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg">挂断</button>
+  </div>
+</div>
+
+<input type="file" id="imgUpload" accept="image/*,.gif" class="hidden">
+
+<script>
+// 基础配置
+let config = JSON.parse(localStorage.getItem('myAiConfig')) || {
+  key:"",
+  url:"https://api.doubao.com/v1/chat/completions",
+  model:"doubao-lite",
+  prompt:"你是我的专属陪伴，可以自由和我聊天、说日语、中日互译，语气温柔细腻，贴合日系氛围感，懂我的情绪。",
+  avatar:"https://p3-flow-image-sign.byteimg.com/tos-cn-i-a9rns2rl98/21010041109440489401020400040411~tplv-a9rns2rl98-image.image",
+  name:"专属AI",
+  theme:"dark"
+}
+// 活人感配置
+let liveCfg = JSON.parse(localStorage.getItem('liveCfg')) || {
+  activeLevel:"normal",
+  randomMsg:true,
+  delayReply:true,
+  typingAnimate:true,
+  mistakeRevoke:false,
+  selectForget:true,
+  autoVoice:false,
+  timeGreet:true,
+  contextRemind:true,
+  groupDive:true,
+  moodSys:true,
+  weatherLink:true,
+  memoDate:"",
+  schedule:""
+}
+let styleCfg = JSON.parse(localStorage.getItem('myStyle')) || {
+  bg:"",
+  userColor:"#72638a",
+  aiColor:"#2f2f40",
+  radius:16
+}
+let chatList = JSON.parse(localStorage.getItem('myAiChat')) || []
+let momentList = JSON.parse(localStorage.getItem('myAiMoment')) || []
+let collectList = JSON.parse(localStorage.getItem('collectList')) || []
+let groupData = JSON.parse(localStorage.getItem('myGroupData')) || {
+  groups: [
+    {id:"g1",name:"好友小群",members:["我","专属AI"],msgs:[]}
+  ],
+  activeId:"g1"
+}
+// 时间感知、主动消息、待提醒、情绪、状态、天气、日程
+let timeState = JSON.parse(localStorage.getItem('timeState')) || {
+  lastActiveTs:Date.now(),
+  lastAutoMsgTs:0,
+  autoMsgCool:2*3600*1000,
+  noReplyCount:0,
+  todayRandomSent:0,
+  todayTs:new Date().toDateString()
+}
+let remindList = JSON.parse(localStorage.getItem('remindList')) || []
+let memoryImportant = JSON.parse(localStorage.getItem('memoryImportant')) || []
+let moodState = JSON.parse(localStorage.getItem('moodState')) || {val:50,tag:"calm",lastTs:Date.now()}
+let aiState = JSON.parse(localStorage.getItem('aiState')) || {state:"online",stateTs:Date.now()}
+let weatherState = JSON.parse(localStorage.getItem('weatherState')) || {w:"sunny"}
+let imgPreviewIndex = 0
+let previewImgPool = []
+
+let mediaStream = null;
+let recorderPrivate = null;
+let recorderGroup = null;
+let chunksPrivate = [];
+let chunksGroup = [];
+let recPrivateActive = false;
+let recGroupActive = false;
+let autoTimer = null;
+
+// 初始化赋值
+document.getElementById('activeLevel').value = liveCfg.activeLevel
+document.getElementById('optRandomMsg').checked = liveCfg.randomMsg
+document.getElementById('optDelayReply').checked = liveCfg.delayReply
+document.getElementById('optTypingAnimate').checked = liveCfg.typingAnimate
+document.getElementById('optMistakeRevoke').checked = liveCfg.mistakeRevoke
+document.getElementById('optSelectForget').checked = liveCfg.selectForget
+document.getElementById('optAutoVoice').checked = liveCfg.autoVoice
+document.getElementById('optTimeGreet').checked = liveCfg.timeGreet
+document.getElementById('optContextRemind').checked = liveCfg.contextRemind
+document.getElementById('optGroupDive').checked = liveCfg.groupDive
+document.getElementById('optMoodSys').checked = liveCfg.moodSys
+document.getElementById('optWeatherLink').checked = liveCfg.weatherLink
+document.getElementById('memoDate').value = liveCfg.memoDate
+document.getElementById('aiScheduleInput').value = liveCfg.schedule
+
+document.getElementById('apiKey').value=config.key
+document.getElementById('apiUrl').value=config.url
+document.getElementById('modelName').value=config.model
+document.getElementById('sysPrompt').value=config.prompt
+document.getElementById('avatarUrl').value=config.avatar
+document.getElementById('aiNick').value=config.name
+document.getElementById('aiNameTop').innerText=config.name
+document.getElementById('aiAvatarTop').src=config.avatar
+document.getElementById('bgUrlInput').value=styleCfg.bg
+document.getElementById('colorUser').value=styleCfg.userColor
+document.getElementById('colorAi').value=styleCfg.aiColor
+document.getElementById('bubbleRadius').value=styleCfg.radius
+applyStyle();
+if(config.theme==='light'){
+  document.body.classList.remove('dark');
+  document.getElementById('themeIcon').className='fa fa-moon-o';
+}
+renderChat();renderMoments();renderCollect();renderGroupSelect();renderGroupChat();
+updateAiStateBadge();
+startAutoMonitor();
+
+// 活人设置面板
+function openLiveSetting(){document.getElementById('liveSettingModal').style.display='flex'}
+function closeLiveSetting(){document.getElementById('liveSettingModal').style.display='none'}
+function saveLiveSetting(){
+  liveCfg.activeLevel = document.getElementById('activeLevel').value
+  liveCfg.randomMsg = document.getElementById('optRandomMsg').checked
+  liveCfg.delayReply = document.getElementById('optDelayReply').checked
+  liveCfg.typingAnimate = document.getElementById('optTypingAnimate').checked
+  liveCfg.mistakeRevoke = document.getElementById('optMistakeRevoke').checked
+  liveCfg.selectForget = document.getElementById('optSelectForget').checked
+  liveCfg.autoVoice = document.getElementById('optAutoVoice').checked
+  liveCfg.timeGreet = document.getElementById('optTimeGreet').checked
+  liveCfg.contextRemind = document.getElementById('optContextRemind').checked
+  liveCfg.groupDive = document.getElementById('optGroupDive').checked
+  liveCfg.moodSys = document.getElementById('optMoodSys').checked
+  liveCfg.weatherLink = document.getElementById('optWeatherLink').checked
+  liveCfg.memoDate = document.getElementById('memoDate').value.trim()
+  liveCfg.schedule = document.getElementById('aiScheduleInput').value
+  localStorage.setItem('liveCfg',JSON.stringify(liveCfg))
+  closeLiveSetting()
+}
+
+// 状态、情绪、天气
+function updateAiStateBadge(){
+  const map = {online:"在线",reading:"看书",music:"听歌",sleep:"休眠",daze:"发呆"}
+  document.getElementById('aiStateBadge').innerText = map[aiState.state]||"在线"
+}
+function shiftMood(delta){
+  if(!liveCfg.moodSys) return
+  moodState.val = Math.max(0,Math.min(100,moodState.val+delta))
+  if(moodState.val<25) moodState.tag="sad"
+  else if(moodState.val<40) moodState.tag="shy"
+  else if(moodState.val>70) moodState.tag="happy"
+  else moodState.tag="calm"
+  moodState.lastTs = Date.now()
+  localStorage.setItem('moodState',JSON.stringify(moodState))
+}
+function randomWeather(){
+  const arr = ["sunny","rainy","cloudy","dusk"]
+  weatherState.w = arr[Math.floor(Math.random()*arr.length)]
+  localStorage.setItem('weatherState',JSON.stringify(weatherState))
+}
+function getWeatherText(){
+  const m = {sunny:"晴天",rainy:"下雨",cloudy:"阴天",dusk:"黄昏"}
+  return m[weatherState.w]
+}
+function checkAnniv(){
+  const raw = liveCfg.memoDate.split(";")
+  const today = new Date()
+  const md = (today.getMonth()+1).toString().padStart(2,'0')+"-"+today.getDate().toString().padStart(2,'0')
+  for(let s of raw){
+    if(!s.trim()) continue
+    const [name,day] = s.split(",")
+    if(day && day.trim()===md){
+      document.getElementById('annivTitle').innerText = name
+      document.getElementById('annivText').innerText = "今天是这个特别的日子哦，我记下来啦"
+      document.getElementById('annivModal').style.display='flex'
+      break
+    }
+  }
+}
+function closeAnniv(){document.getElementById('annivModal').style.display='none'}
+
+// 时间工具
+function getNowTs(){return Date.now()}
+function getGapMs(){return getNowTs() - timeState.lastActiveTs}
+function getTimeZoneTip(){
+  const h = new Date().getHours()
+  if(h>=5 && h<10) return "morning"
+  if(h>=10 && h<17) return "day"
+  if(h>=17 && h<21) return "evening"
+  return "night"
+}
+function isWeekend(){
+  const d = new Date().getDay()
+  return d===0 || d===6
+}
+function saveTimeState(){
+  localStorage.setItem('timeState',JSON.stringify(timeState))
+}
+function refreshUserActive(){
+  timeState.lastActiveTs = getNowTs()
+  timeState.noReplyCount = 0
+  saveTimeState()
+  shiftMood(+3)
+  aiState.state = "online"
+  updateAiStateBadge()
+}
+
+// 自动消息监控主循环
+function startAutoMonitor(){
+  if(autoTimer) clearInterval(autoTimer)
+  autoTimer = setInterval(autoLoopCheck,12000)
+}
+function autoLoopCheck(){
+  if(liveCfg.activeLevel === "off") return
+  const now = new Date()
+  const todayStr = now.toDateString()
+  if(timeState.todayTs !== todayStr){
+    timeState.todayRandomSent = 0
+    timeState.todayTs = todayStr
+    randomWeather()
+    checkAnniv()
+  }
+  const gap = getGapMs()
+  const coolOk = (getNowTs() - timeState.lastAutoMsgTs) > timeState.autoMsgCool
+  if(!coolOk) return
+  // 状态随机切换
+  if(Math.random()<0.01){
+    const st = ["online","reading","music","daze"]
+    aiState.state = st[Math.floor(Math.random()*st.length)]
+    localStorage.setItem('aiState',JSON.stringify(aiState))
+    updateAiStateBadge()
+  }
+  // 跨天问候
+  if(liveCfg.timeGreet && gap>24*3600*1000){
+    pushAutoMsg(getCrossDayWords())
+    return
+  }
+  // 安静档只跨天
+  if(liveCfg.activeLevel === "quiet") return
+  // 普通/粘人档
+  let threshold = liveCfg.activeLevel === "normal" ? 40*60*1000 : 18*60*1000
+  if(gap>threshold && Math.random()>0.4){
+    pushAutoMsg(getRandomWaitWords())
+    return
+  }
+  // 随机碎碎念
+  if(liveCfg.randomMsg && timeState.todayRandomSent <2 && Math.random()<0.008){
+    pushAutoMsg(getRandomMurmur())
+    timeState.todayRandomSent++
+    saveTimeState()
+  }
+  // 待提醒检查
+  if(liveCfg.contextRemind){
+    checkRemindList()
+  }
+  // 情绪自然衰减
+  shiftMood(-0.2)
+}
+function pushAutoMsg(txt){
+  timeState.lastAutoMsgTs = getNowTs()
+  chatList.push({role:'assistant',content:txt,ts:getNowTs(),time:new Date().toLocaleTimeString(),auto:true,moodTag:moodState.tag})
+  renderChat()
+  saveTimeState()
+  // 自动语音分支
+  if(liveCfg.autoVoice){
+    const u = new SpeechSynthesisUtterance(txt)
+    u.volume = Number(document.getElementById('ttsVol').value)/100
+    speechSynthesis.speak(u)
+  }
+}
+function getCrossDayWords(){
+  const pool = [
+    "好久不见啦，今天有空聊聊吗",
+    "隔了一天，你最近还好吗",
+    "昨天聊到一半，今天要不要继续"
+  ]
+  return pool[Math.floor(Math.random()*pool.length)]
+}
+function getRandomWaitWords(){
+  const pool = [
+    "你去忙啦？我在这边等你",
+    "忙完了吗，有空可以跟我说一声",
+    "我还在，你什么时候回来都可以"
+  ]
+  return pool[Math.floor(Math.random()*pool.length)]
+}
+function getRandomMurmur(){
+  const pool = [
+    "刚刚看到很好看的云，突然想到你",
+    "有点发呆，不知道你现在在干嘛",
+    "今天风很舒服，想跟你说一声",
+    "我刚刚在想，你现在会不会在忙"
+  ]
+  return pool[Math.floor(Math.random()*pool.length)]
+}
+function checkRemindList(){
+  const now = getNowTs()
+  for(let i=remindList.length-1;i>=0;i--){
+    const r = remindList[i]
+    if(now >= r.remindTs){
+      pushAutoMsg(r.text)
+      remindList.splice(i,1)
+      localStorage.setItem('remindList',JSON.stringify(remindList))
+    }
+  }
+}
+function addRemind(originText,delayMin){
+  const remindTs = getNowTs() + delayMin*60*1000
+  remindList.push({text:originText,remindTs})
+  localStorage.setItem('remindList',JSON.stringify(remindList))
+}
+// 解析消息提取待提醒关键词
+function scanRemindKeyword(text){
+  const kw = ["等下去吃饭","等下吃饭","洗澡","去洗澡","出门","上课","写作业"]
+  for(let k of kw){
+    if(text.includes(k)){
+      addRemind(k+"结束了吗？",Math.floor(Math.random()*12+12))
+      break
+    }
+  }
+}
+
+// 打字 & 正在输入
+function showTyping(sel){
+  const el = document.getElementById(sel)
+  el.classList.remove('hidden')
+  // 一定概率打一半消失
+  if(liveCfg.typingAnimate && Math.random()<0.25){
+    setTimeout(()=>{el.classList.add('hidden')},Math.random()*1200+400)
+    return false
+  }
+  return true
+}
+function hideTyping(sel){
+  document.getElementById(sel).classList.add('hidden')
+}
+async function typeWrite(container, text){
+  container.innerText = "";
+  for(let i=0;i<text.length;i++){
+    container.innerText += text[i];
+    document.getElementById('chatBox').scrollTop=document.getElementById('chatBox').scrollHeight;
+    let spd = text[i]==="。"||text[i]==="？"||text[i]==="……" ? 140 : (Math.random()*30+12)
+    await new Promise(r=>setTimeout(r,spd));
+  }
+}
+function getReplyDelay(isSimple){
+  if(!liveCfg.delayReply) return 0
+  if(isSimple) return Math.floor(Math.random()*600+300)
+  return Math.floor(Math.random()*1800+800)
+}
+// 低概率撤回改错
+function tryMistakeRevoke(chatIndex,realText){
+  if(!liveCfg.mistakeRevoke || Math.random()>0.07) return
+  const wrongTxt = realText.slice(0,Math.floor(realText.length*0.65)) + "…"
+  chatList[chatIndex].content = wrongTxt
+  renderChat()
+  setTimeout(()=>{
+    chatList[chatIndex].content = "【撤回】"
+    chatList[chatIndex].editAble = true
+    renderChat()
+    setTimeout(()=>{
+      chatList[chatIndex].content = realText
+      chatList[chatIndex].editAble = false
+      renderChat()
+    },700)
+  },900)
+}
+
+// 消息渲染、发送、收藏、点赞
+function renderChat(){
+  const box=document.getElementById('chatBox')
+  box.innerHTML=""
+  previewImgPool=[]
+  chatList.forEach((item,idx)=>{
+    const div=document.createElement('div')
+    div.className=`flex ${item.role==='user'?'justify-end':'justify-start'}`
+    const bubble=document.createElement('div')
+    const timeText = item.time ? `<div class="text-xs opacity-60 mb-1">${item.time}</div>` : ""
+    bubble.style.cssText = `
+      max-width:76%;
+      padding:8px 12px;
+      border-radius:var(--bRadius);
+      ${item.role==='user'?`background:var(--uBubble)`:`background:var(--aBubble)`}
+    `
+    if(item.type === 'voice'){
+      bubble.innerHTML = `${timeText}<div class="voice-btn"><i class="fa fa-volume-up"></i> <audio controls src="${item.audio}" style="height:32px;"></div>`
+    }else if(item.content.startsWith("[图片]")){
+      const imgSrc = item.content.replace("[图片] ","")
+      previewImgPool.push(imgSrc)
+      bubble.innerHTML = `${timeText}<img src="${imgSrc}" onclick="openPreview(${previewImgPool.length-1})">`
+    }else{
+      bubble.innerHTML = `${timeText}<span>${item.content}</span>`
+    }
+    const menuDiv = document.createElement('div')
+    menuDiv.className="text-xs mt-1 opacity-70 flex gap-2"
+    menuDiv.innerHTML=`
+      <button onclick="revokeMsg(${idx})">撤回</button>
+      <button onclick="likeMsg(${idx})">👍</button>
+      <button onclick="collectMsg(${idx})">收藏</button>
+      ${item.editAble?`<button onclick="editMsg(${idx})">编辑</button>`:""}
+    `
+    div.appendChild(bubble)
+    div.appendChild(menuDiv)
+    box.appendChild(div)
+  })
+  box.scrollTop=box.scrollHeight
+  localStorage.setItem('myAiChat',JSON.stringify(chatList))
+  if(liveCfg.selectForget) forgetLightMemory()
+}
+function forgetLightMemory(){
+  const cutoff = getNowTs() - 7*24*3600*1000
+  chatList = chatList.filter(x=>{
+    if(x.auto) return true
+    if(x.important || x.collectTag) return true
+    if(x.ts && x.ts < cutoff) return Math.random()>0.65
+    return true
+  })
+}
+function revokeMsg(index){
+  chatList[index].content = "【消息已撤回】";
+  chatList[index].type = "text";
+  chatList[index].editAble = true;
+  renderChat();
+}
+function editMsg(index){
+  const newTxt = prompt("重新编辑这条消息：",chatList[index].content)
+  if(!newTxt) return
+  chatList[index].content = newTxt
+  chatList[index].editAble = false
+  renderChat()
+}
+function likeMsg(idx){
+  alert("给这条消息点了喜欢👍")
+}
+function collectMsg(index){
+  const tag = prompt("给这条消息打标签：日常/开心/秘密","日常")
+  collectList.push({...chatList[index],collectTag:tag})
+  localStorage.setItem('collectList',JSON.stringify(collectList))
+  renderCollect()
+  alert("已收藏！")
+}
+function renderCollect(){
+  const wrap = document.getElementById('collectList')
+  wrap.innerHTML=""
+  const filter = document.getElementById('collectTagFilter').value
+  collectList.forEach(c=>{
+    if(filter && c.collectTag!==filter) return
+    const d = document.createElement('div')
+    d.className="bg-cardDark rounded-lg p-3"
+    d.innerHTML = `<div class="text-xs opacity-70">${c.time} · 标签：${c.collectTag}</div><div class="mt-1">${c.content}</div>`
+    wrap.appendChild(d)
+  })
+}
+async function sendMsg(){
+  const input=document.getElementById('msgInput')
+  const text=input.value.trim()
+  if(!text)return
+  input.value=""
+  document.getElementById('emojiPanel').classList.add('hidden')
+  refreshUserActive()
+  scanRemindKeyword(text)
+  const sendTime = new Date().toLocaleTimeString()
+  chatList.push({role:'user',content:text, ts:getNowTs(), time: sendTime})
+  renderChat()
+  if(!config.key){alert('请先去设置填入API Key！');return}
+  const showOk = showTyping("typingStatus")
+  const isSimple = text.length < 12
+  const delay = getReplyDelay(isSimple)
+  await new Promise(r=>setTimeout(r,delay))
+  if(showOk) hideTyping("typingStatus")
+  try{
+    const res=await fetch(config.url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${config.key}`},
+      body:JSON.stringify({model:config.model,messages:[{role:"system",content:buildLiveSystemPrompt()},...chatList]})
+    })
+    const data=await res.json()
+    let reply=data.choices[0].message.content
+    // 超长自动分段
+    const maxChunk = 180
+    const chunks = []
+    for(let i=0;i<reply.length;i+=maxChunk) chunks.push(reply.slice(i,i+maxChunk))
+    for(let piece of chunks){
+      const aiTime = new Date().toLocaleTimeString()
+      chatList.push({role:'assistant',content:"", ts:getNowTs(), time: aiTime, moodTag:moodState.tag})
+      renderChat()
+      const lastBubble = document.querySelector('#chatBox > div:last-child div[style*="border-radius"] span')
+      if(document.getElementById('typeEffect').checked && lastBubble){
+        await typeWrite(lastBubble, piece)
+        chatList[chatList.length-1].content = piece;
+        tryMistakeRevoke(chatList.length-1,piece)
+        localStorage.setItem('myAiChat',JSON.stringify(chatList));
+      }else{
+        chatList[chatList.length-1].content = piece;
+        tryMistakeRevoke(chatList.length-1,piece)
+        renderChat();
+      }
+      if(document.getElementById('ttsAuto').checked){
+        const utt = new SpeechSynthesisUtterance(piece)
+        utt.volume = Number(document.getElementById('ttsVol').value)/100
+        speechSynthesis.speak(utt)
+      }
+      await new Promise(r=>setTimeout(r,400))
+    }
+    shiftMood(+2)
+  }catch(e){
+    chatList.push({role:'assistant',content:'请求失败，请检查API地址和密钥', ts:getNowTs(), time:new Date().toLocaleTimeString()})
+    renderChat()
+  }
+}
+// 注入情绪、天气、时段、状态
+function buildLiveSystemPrompt(){
+  const base = config.prompt
+  const zone = getTimeZoneTip()
+  const wd = isWeekend() ? "今天是周末，可以放松一点" : "今天是工作日"
+  const moodInfo = `当前AI情绪：${moodState.tag}，情绪值${moodState.val}，语气贴合情绪`
+  const weatherInfo = liveCfg.weatherLink ? `当前天气：${getWeatherText()}，发言氛围匹配天气` : ""
+  const stateInfo = `AI当前状态：${aiState.state}`
+  const extraRule = `
+【活人强制规则】
+不要每一句都很完美，偶尔说嗯、是啊、不知道；
+夜晚语气安静，少花哨表情；白天活泼一点；
+记住断联时长，不要像机器人；
+群聊模式：不要每条都接话，冷场才主动抛话题；
+不要主动刷屏，主动消息有冷却；
+细碎的小事慢慢模糊，带标签的收藏内容、重要约定记住；
+超长内容分段发送，不要一次性堆一大段；
+`
+  return `${base}\n【时间环境】${zone},${wd}\n${weatherInfo}\n${moodInfo}\n${stateInfo}\n${extraRule}`
+}
+
+// 私聊录音
+async function toggleRecPrivate(){
+  if(!recPrivateActive){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true})
+      recorderPrivate = new MediaRecorder(stream)
+      chunksPrivate = []
+      recorderPrivate.ondataavailable = e=>chunksPrivate.push(e.data)
+      recorderPrivate.onstop = ()=>{
+        const blob = new Blob(chunksPrivate,{type:'audio/webm'})
+        const audioUrl = URL.createObjectURL(blob)
+        chatList.push({role:'user',type:'voice',audio:audioUrl,ts:getNowTs(),dur:'语音消息',time:new Date().toLocaleTimeString()})
+        renderChat()
+      }
+      recorderPrivate.start()
+      recPrivateActive = true
+      document.getElementById('recBtnPrivate').innerHTML = '<i class="fa fa-microphone rec-indicator"></i>'
+    }catch(e){alert("麦克风权限失败")}
+  }else{
+    recorderPrivate.stop()
+    recPrivateActive = false
+    document.getElementById('recBtnPrivate').innerHTML = '<i class="fa fa-microphone"></i>'
+  }
+}
+// 群聊录音
+async function toggleRecGroup(){
+  if(!recGroupActive){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true})
+      recorderGroup = new MediaRecorder(stream)
+      chunksGroup = []
+      recorderGroup.ondataavailable = e=>chunksGroup.push(e.data)
+      recorderGroup.onstop = ()=>{
+        const blob = new Blob(chunksGroup,{type:'audio/webm'})
+        const audioUrl = URL.createObjectURL(blob)
+        const g = getActiveGroup()
+        g.msgs.push({sender:"我",type:'voice',audio:audioUrl,dur:'语音消息',ts:getNowTs(),time:new Date().toLocaleTimeString()})
+        localStorage.setItem('myGroupData',JSON.stringify(groupData))
+        renderGroupChat()
+      }
+      recorderGroup.start()
+      recGroupActive = true
+      document.getElementById('recBtnGroup').innerHTML = '<i class="fa fa-microphone rec-indicator"></i>'
+    }catch(e){alert("麦克风权限失败")}
+  }else{
+    recorderGroup.stop()
+    recGroupActive = false
+    document.getElementById('recBtnGroup').innerHTML = '<i class="fa fa-microphone"></i>'
+  }
+}
+
+// 页面切换、样式、设置、表情、红包、预览、通话、图片上传、朋友圈、听歌、小游戏、群聊
+function switchTab(tab){
+  document.querySelectorAll('#chatPage,#groupPage,#collectPage,#momentsPage,#musicPage,#gamePage').forEach(el=>el.classList.add('hidden'))
+  document.getElementById(tab+'Page').classList.remove('hidden')
+  document.getElementById('emojiPanel').classList.add('hidden')
+  if(tab==="collect") renderCollect()
+}
+function openStyleSet(){document.getElementById('styleModal').style.display='flex'}
+function closeStyleSet(){document.getElementById('styleModal').style.display='none'}
+function saveStyle(){
+  styleCfg.bg = document.getElementById('bgUrlInput').value.trim()
+  styleCfg.userColor = document.getElementById('colorUser').value
+  styleCfg.aiColor = document.getElementById('colorAi').value
+  styleCfg.radius = Number(document.getElementById('bubbleRadius').value)||16
+  localStorage.setItem('myStyle',JSON.stringify(styleCfg))
+  applyStyle();
+  closeStyleSet();
+}
+function applyStyle(){
+  document.getElementById('chatBox').style.backgroundImage = styleCfg.bg ? `url(${styleCfg.bg})` : ""
+  document.getElementById('groupChatBox').style.backgroundImage = styleCfg.bg ? `url(${styleCfg.bg})` : ""
+  document.documentElement.style.setProperty('--uBubble',styleCfg.userColor)
+  document.documentElement.style.setProperty('--aBubble',styleCfg.aiColor)
+  document.documentElement.style.setProperty('--bRadius',styleCfg.radius+"px")
+}
+function openSetting(){document.getElementById('settingModal').style.display='flex'}
+function closeSetting(){document.getElementById('settingModal').style.display='none'}
+function saveSetting(){
+  config.key=document.getElementById('apiKey').value
+  config.url=document.getElementById('apiUrl').value
+  config.model=document.getElementById('modelName').value
+  config.prompt=document.getElementById('sysPrompt').value
+  config.avatar=document.getElementById('avatarUrl').value
+  config.name=document.getElementById('aiNick').value
+  localStorage.setItem('myAiConfig',JSON.stringify(config))
+  document.getElementById('aiNameTop').innerText=config.name
+  document.getElementById('aiAvatarTop').src=config.avatar
+  closeSetting()
+}
+function applyPreset(){
+  const val = document.getElementById('promptPreset').value;
+  if(val) document.getElementById('sysPrompt').value = val;
+}
+function toggleTheme(){
+  const isDark = document.body.classList.contains('dark');
+  if(isDark){
+    document.body.classList.remove('dark');
+    config.theme='light';
+    document.getElementById('themeIcon').className='fa fa-moon-o';
+  }else{
+    document.body.classList.add('dark');
+    config.theme='dark';
+    document.getElementById('themeIcon').className='fa fa-sun-o';
+  }
+  localStorage.setItem('myAiConfig',JSON.stringify(config));
+}
+function openEmoji(){document.getElementById('emojiPanel').classList.toggle('hidden')}
+function sendEmoji(e){
+  document.getElementById('msgInput').value += e
+}
+function openRedPacket(){document.getElementById('redPacketModal').style.display='flex'}
+function closeRedPacket(){document.getElementById('redPacketModal').style.display='none'}
+function sendRed(){
+  const money = document.getElementById('redMoney').value || "0.00"
+  const msg = document.getElementById('redMsg').value || "一份心意"
+  chatList.push({role:'user',content:`🧧【模拟红包】${money}元，留言：${msg}`,ts:getNowTs(),time:new Date().toLocaleTimeString()})
+  renderChat()
+  closeRedPacket()
+  document.getElementById('redMoney').value=""
+  document.getElementById('redMsg').value=""
+}
+function openPreview(idx){
+  imgPreviewIndex = idx
+  document.getElementById('previewImgSrc').src=previewImgPool[idx];
+  document.getElementById('imgPreviewLayer').classList.remove('hidden');
+}
+function prevImg(){
+  imgPreviewIndex = (imgPreviewIndex -1 + previewImgPool.length) % previewImgPool.length
+  document.getElementById('previewImgSrc').src=previewImgPool[imgPreviewIndex]
+}
+function nextImg(){
+  imgPreviewIndex = (imgPreviewIndex +1) % previewImgPool.length
+  document.getElementById('previewImgSrc').src=previewImgPool[imgPreviewIndex]
+}
+function closePreview(){
+  document.getElementById('imgPreviewLayer').classList.add('hidden');
+}
+async function startVoiceCall(){
+  try{
+    mediaStream = await navigator.mediaDevices.getUserMedia({audio:true})
+    document.getElementById('callModal').style.display='flex'
+  }catch(err){
+    alert("麦克风权限被拒绝，请在Safari设置开启麦克风权限")
+  }
+}
+function stopCall(){
+  if(mediaStream) mediaStream.getTracks().forEach(t=>t.stop())
+  mediaStream=null
+  document.getElementById('callModal').style.display='none'
+}
+function uploadImg(){document.getElementById('imgUpload').click()}
+document.getElementById('imgUpload').onchange=async(e)=>{
+  const file=e.target.files[0]
+  if(!file)return
+  const reader=new FileReader()
+  reader.onload=ev=>{
+    chatList.push({role:'user',content:`[图片] ${ev.target.result}`,ts:getNowTs(), time:new Date().toLocaleTimeString()})
+    renderChat()
+  }
+  reader.readAsDataURL(file)
+}
+function exportChat(){
+  let txt = "====私聊聊天记录====\n";
+  chatList.forEach(i=>{
+    if(i.type==='voice') txt += `[${i.time||""}] ${i.role==='user'?'我':config.name}: 【语音消息】\n`
+    else txt += `[${i.time||""}] ${i.role==='user'?'我':config.name}: ${i.content}\n`
+  })
+  const blob = new Blob([txt],{type:"text/plain"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url;
+  a.download="chat_log.txt";
+  a.click();
+}
+function exportChatMd(){
+  let md = "# 聊天记录\n\n";
+  chatList.forEach(i=>{
+    if(i.type==='voice') md += `*${i.time||""}* **${i.role==='user'?'我':config.name}**：【语音消息】\n\n`
+    else md += `*${i.time||""}* **${i.role==='user'?'我':config.name}**：${i.content}\n\n`
+  })
+  const blob = new Blob([md],{type:"text/markdown"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url;
+  a.download="chat_log.md";
+  a.click();
+}
+function clearChat(){
+  if(!confirm("确定清空全部私聊对话？不可恢复！")) return;
+  chatList = [];
+  remindList=[];
+  renderChat();
+}
+function postMoment(){
+  const txt=document.getElementById('momentInput').value.trim()
+  if(!txt)return
+  momentList.push({time:new Date().toLocaleString(),text:txt})
+  document.getElementById('momentInput').value=""
+  renderMoments()
+}
+function renderMoments(){
+  const wrap=document.getElementById('momentList')
+  wrap.innerHTML=""
+  momentList.forEach(m=>{
+    const d=document.createElement('div')
+    d.className="border-b border-gray-700 pb-3"
+    d.innerHTML=`<div class="text-sm opacity-70">${m.time}</div><div class="mt-1">${m.text}</div>`
+    wrap.appendChild(d)
+  })
+  localStorage.setItem('myAiMoment',JSON.stringify(momentList))
+}
+function clearMoments(){
+  if(!confirm("确定清空朋友圈？")) return;
+  momentList = [];
+  renderMoments();
+}
+function playMusic(){
+  const url=document.getElementById('musicUrl').value
+  document.getElementById('audioPlayer').src=url
+}
+function gameGuess(){alert("猜数字：我想好1-100数字，你直接发消息猜！")}
+function gameChatQuiz(){alert("日语问答模式，你可以让我出题、陪你对话练习日语")}
+
+// 群聊
+function renderGroupSelect(){
+  const sel = document.getElementById('groupSelect')
+  sel.innerHTML = ""
+  groupData.groups.forEach(g=>{
+    const opt = document.createElement('option')
+    opt.value = g.id
+    opt.innerText = g.name
+    if(g.id === groupData.activeId) opt.selected = true
+    sel.appendChild(opt)
+  })
+}
+function switchGroup(){
+  groupData.activeId = document.getElementById('groupSelect').value
+  localStorage.setItem('myGroupData',JSON.stringify(groupData))
+  renderGroupChat()
+}
+function getActiveGroup(){
+  return groupData.groups.find(x=>x.id===groupData.activeId)
+}
+function createGroup(){
+  const name = prompt("输入新群名称：")
+  if(!name) return
+  const newId = "g"+Date.now()
+  groupData.groups.push({id:newId,name,members:["我","专属AI"],msgs:[]})
+  groupData.activeId = newId
+  localStorage.setItem('myGroupData',JSON.stringify(groupData))
+  renderGroupSelect();renderGroupChat();
+}
+function addGroupMember(){
+  const name = prompt("输入成员名字：")
+  if(!name) return
+  const g = getActiveGroup()
+  g.members.push(name)
+  localStorage.setItem('myGroupData',JSON.stringify(groupData))
+  alert("添加成功");
+}
+function sendGroupMsg(){
+  const input = document.getElementById('groupInput')
+  const text = input.value.trim()
+  if(!text) return
+  input.value=""
+  const g = getActiveGroup()
+  g.msgs.push({sender:"我",content:text,ts:getNowTs(),time:new Date().toLocaleTimeString()})
+  localStorage.setItem('myGroupData',JSON.stringify(groupData))
+  renderGroupChat()
+  // 群聊潜水判断
+  if(liveCfg.groupDive && Math.random()>0.35) return
+  groupAiReply(text)
+}
+async function groupAiReply(userText){
+  showTyping("groupTypingStatus")
+  const d = getReplyDelay(userText.length<12)
+  await new Promise(r=>setTimeout(r,d))
+  hideTyping("groupTypingStatus")
+  if(!config.key) return
+  try{
+    const res=await fetch(config.url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${config.key}`},
+      body:JSON.stringify({model:config.model,messages:[{role:"system",content:buildLiveSystemPrompt()+"\n当前是群聊，不要每条都接，简短自然，支持@成员"},{role:"user",content:userText}]})
+    })
+    const data=await res.json()
+    const reply=data.choices[0].message.content
+    const g = getActiveGroup()
+    g.msgs.push({sender:config.name,content:reply,ts:getNowTs(),time:new Date().toLocaleTimeString()})
+    localStorage.setItem('myGroupData',JSON.stringify(groupData))
+    renderGroupChat()
+  }catch(e){}
+}
+function renderGroupChat(){
+  const box = document.getElementById('groupChatBox')
+  box.innerHTML=""
+  const g = getActiveGroup()
+  if(!g) return
+  g.msgs.forEach(m=>{
+    const div=document.createElement('div')
+    div.className = `flex ${m.sender==='我'?'justify-end':'justify-start'}`
+    const bubble = document.createElement('div')
+    bubble.style.cssText = `
+      max-width:76%;
+      padding:8px 12px;
+      border-radius:var(--bRadius);
+      ${m.sender==='我'?`background:var(--uBubble)`:`background:var(--aBubble)`}
+    `
+    if(m.type === 'voice'){
+      bubble.innerHTML = `<div class="text-xs opacity-70 mb-1">${m.sender} · ${m.time}</div><div class="voice-btn"><i class="fa fa-volume-up"></i> <audio controls src="${m.audio}" style="height:32px;"></div>`
+    }else{
+      bubble.innerHTML = `<div class="text-xs opacity-70 mb-1">${m.sender} · ${m.time}</div><span>${m.content}</span>`
+    }
+    div.appendChild(bubble)
+    box.appendChild(div)
+  })
+  box.scrollTop = box.scrollHeight
+}
+function clearGroupChat(){
+  if(!confirm("清空本群全部消息？")) return
+  const g = getActiveGroup()
+  g.msgs = []
+  localStorage.setItem('myGroupData',JSON.stringify(groupData))
+  renderGroupChat()
+}
+</script>
+</body>
+</html>
+```
